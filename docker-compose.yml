@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # FreeFlowPack Gateway
+  freeflowpack-gateway:
+    build:
+      context: ./freeflowpack-gateway
+      dockerfile: Dockerfile
+    container_name: freeflowpack-gateway
+    ports:
+      - "28181:28181"
+    environment:
+      - RUST_LOG=info
+      - PI_FREEFLOW_GATEWAY_PORT=28181
+      - PI_FREEFLOW_DAEMON_PORT=28180
+      - PI_FREEFLOW_DAEMON_ADDR=freeflowpack-daemon
+      - PI_FREEFLOW_GATEWAY_ADDR=0.0.0.0
+      - PI_FREEFLOW_TOKEN_PATH=/data/freeflowpack/token
+    volumes:
+      - freeflowpack-data:/data/freeflowpack
+    depends_on:
+      - freeflowpack-daemon
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:28181/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - freeflowpack-network
+
+  # FreeFlowPack Daemon (mock - replace with actual daemon)
+  freeflowpack-daemon:
+    image: alpine:latest
+    container_name: freeflowpack-daemon
+    command: >
+      sh -c "apk add --no-cache curl && 
+      while true; do 
+        echo 'HTTP/1.1 200 OK' | nc -l -p 28180 -q 1; 
+      done"
+    ports:
+      - "28180:28180"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:28180/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - freeflowpack-network
+
+volumes:
+  freeflowpack-data:
+
+networks:
+  freeflowpack-network:
+    driver: bridge
